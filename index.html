@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#22150F">
+<title>Quiz</title>
+<link rel="icon" href="marca/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="quiz.css">
+<link rel="stylesheet" href="marca/marca.css">
+<style>
+  html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+  body { display: flex; flex-direction: column; height: 100dvh; user-select: none; -webkit-user-select: none; }
+  .hdr { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: max(12px, env(safe-area-inset-top)) 16px 12px; font-weight: 700; }
+  .hdr .me { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hdr .score { flex: none; padding: 6px 12px; border-radius: 99px; background: var(--surface-2); font-variant-numeric: tabular-nums; }
+  main { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 16px max(16px, env(safe-area-inset-bottom)); }
+  .screen { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .mid { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 14px; padding: 12px 0; }
+  .big { font-size: clamp(1.7rem, 7vw, 2.4rem); font-weight: 800; letter-spacing: -.02em; line-height: 1.15; margin: 0; }
+  .sub { color: var(--muted); font-weight: 600; font-size: 1.05rem; margin: 0; max-width: 32ch; line-height: 1.4; }
+
+  /* entrada */
+  .join { width: min(380px, 100%); margin: auto; display: grid; gap: 14px; }
+  .join .brand { justify-content: center; font-size: 1.3rem; margin-bottom: 12px; }
+  .join-logo { display: flex; justify-content: center; margin-bottom: 2px; }
+  .join-logo .brand-logo { height: 76px; }
+  .join-sub { text-align: center; margin: 0 0 14px; color: var(--muted); font-weight: 700; font-size: 1.05rem; }
+  .join .field { text-align: center; font-size: 1.4rem; font-weight: 800; min-height: 64px; border-radius: var(--r); }
+  .join .field.pin { letter-spacing: .3em; font-variant-numeric: tabular-nums; }
+  .join .field.pin:placeholder-shown { letter-spacing: normal; }
+  .join .btn { min-height: 60px; font-size: 1.15rem; border-radius: var(--r); }
+  .join .hint { text-align: center; color: var(--muted); font-weight: 600; margin: 0; }
+  .join .back { background: none; border: 0; color: var(--muted); font-weight: 700; padding: 8px; }
+
+  .dots { display: flex; gap: 8px; }
+  .dots i { width: 12px; height: 12px; border-radius: 4px; animation: pulse 1.4s infinite; }
+  .dots i:nth-child(1) { background: var(--a); }
+  .dots i:nth-child(2) { background: var(--b); animation-delay: .2s; }
+  .dots i:nth-child(3) { background: var(--c); animation-delay: .4s; }
+  .dots i:nth-child(4) { background: var(--d); animation-delay: .6s; }
+
+  /* pergunta */
+  .qhead { padding: 4px 0 12px; }
+  .qhead .n { color: var(--muted); font-weight: 700; font-size: .85rem; letter-spacing: .06em; text-transform: uppercase; }
+  .qhead .t { font-weight: 800; font-size: clamp(1.05rem, 4.6vw, 1.35rem); line-height: 1.3; margin-top: 4px; }
+  .tbar { height: 8px; border-radius: 99px; background: var(--surface-2); overflow: hidden; margin-bottom: 14px; }
+  .tbar i { display: block; height: 100%; width: 100%; background: var(--accent); border-radius: inherit; transform-origin: left; }
+  .tbar.low i { background: var(--ko); }
+  .grid { flex: 1; min-height: 0; display: grid; gap: 10px; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; }
+  .grid.n2, .grid.n3 { grid-template-columns: 1fr; }
+  .opt {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+    border: 0; border-radius: var(--r); padding: 12px; min-height: 0;
+    font-weight: 800; font-size: clamp(1rem, 4.4vw, 1.3rem); line-height: 1.2; text-align: center;
+    box-shadow: inset 0 -5px 0 rgba(0, 0, 0, .18);
+    transition: transform .1s var(--ease), opacity .2s;
+  }
+  .opt:active { transform: scale(.96); }
+  .opt .letter { font-size: 1.2rem; }
+  .grid.n2 .opt, .grid.n3 .opt { flex-direction: row; justify-content: flex-start; padding: 12px 18px; text-align: left; }
+  .opt .tx { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+  .grid.bloq .opt { pointer-events: none; }
+  .grid.bloq .opt:not(.esc) { opacity: .25; }
+
+  /* resultado */
+  .res { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; text-align: center; }
+  .res.ok { background: var(--ok); }
+  .res.ko { background: var(--ko); }
+  .res.nada { background: var(--surface-2); }
+  .res .ico { width: 96px; height: 96px; border-radius: 50%; background: rgba(255, 255, 255, .2); display: grid; place-items: center; }
+  .res .ico svg { width: 54px; height: 54px; }
+  .res .big { color: #fff; }
+  .res .gain { font-size: 1.3rem; font-weight: 800; padding: 10px 20px; border-radius: 99px; background: rgba(0, 0, 0, .18); color: #fff; font-variant-numeric: tabular-nums; }
+  .res .correct { color: rgba(255, 255, 255, .9); font-weight: 600; max-width: 30ch; }
+  .res .streak { font-weight: 800; color: #fff; }
+  .res .place { position: absolute; left: 16px; right: 16px; bottom: max(20px, env(safe-area-inset-bottom)); color: rgba(255, 255, 255, .92); font-weight: 700; }
+
+  .pos-num { font-size: clamp(4rem, 22vw, 7rem); font-weight: 800; line-height: 1; letter-spacing: -.03em; }
+  .pos-num sup { font-size: .4em; vertical-align: super; margin-left: .04em; }
+  .medal { width: 110px; height: 110px; border-radius: 50%; display: grid; place-items: center; font-size: 3rem; font-weight: 800; }
+  .medal.m1 { background: var(--accent); color: var(--accent-ink); }
+  .medal.m2 { background: #C9D2E0; color: #1b2436; }
+  .medal.m3 { background: #D98A4F; color: #fff; }
+</style>
+</head>
+<body>
+<div class="hdr" id="hdr" hidden><span class="me" id="h-nome"></span><span class="score" id="h-pts">0</span></div>
+<main id="app"></main>
+<div class="net" id="net" hidden>Sem ligação</div>
+
+<script src="vendor/supabase.js"></script>
+<script src="config.js"></script>
+<script src="comum.js"></script>
+<script>
+(function () {
+  const { rpc, toast, esc, guardar, traduzErro, LETRAS, CLASSES, pts, ordinal } = QZ;
+  const $ = (s) => document.querySelector(s);
+  const app = $('#app');
+
+  const J = { pin: null, token: null, nome: null, e: null, chave: '', canal: null, t: 0, raf: 0, fimEm: 0, tempo: 0, local: null };
+
+  const ICO = {
+    ok: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+    ko: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"><path d="M7 7l10 10M17 7L7 17"/></svg>',
+    tempo: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg>'
+  };
+
+  // =================================================================
+  //  Entrada: PIN e nome
+  // =================================================================
+  function ecraPin(msg) {
+    $('#hdr').hidden = true;
+    app.innerHTML =
+      '<form class="join anim-rise" id="f">' +
+        '<div class="join-logo">' + QZ.marca('') + '</div>' + (QZ.MARCA.logo ? '<p class="join-sub">' + esc(QZ.MARCA.nome) + '</p>' : '<div class="brand">' + QZ.marca() + '</div>') +
+        '<input class="field pin" id="in" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="PIN do jogo" aria-label="PIN do jogo">' +
+        '<button class="btn primary" type="submit">Continuar</button>' +
+        '<p class="hint">' + esc(msg || 'O PIN está no ecrã grande.') + '</p>' +
+      '</form>';
+    const inp = $('#in');
+    inp.addEventListener('input', () => { inp.value = inp.value.replace(/\D/g, '').slice(0, 6); });
+    inp.focus();
+    $('#f').onsubmit = async (e) => {
+      e.preventDefault();
+      const pin = inp.value.trim();
+      if (pin.length !== 6) return toast('O PIN tem 6 números.', true);
+      await verificarPin(pin, e.submitter);
+    };
+  }
+
+  async function verificarPin(pin, btn) {
+    if (btn) btn.disabled = true;
+    try {
+      const r = await rpc('quiz_verificar_pin', { p_pin: pin });
+      if (!r.ok) { toast('Não encontrámos nenhum jogo com esse PIN.', true); return false; }
+      J.pin = pin;
+      ecraNome(r.titulo);
+      return true;
+    } catch (e) { toast(traduzErro(e), true); return false; }
+    finally { if (btn) btn.disabled = false; }
+  }
+
+  function ecraNome(titulo) {
+    app.innerHTML =
+      '<form class="join anim-rise" id="f">' +
+        '<div class="join-logo">' + QZ.marca('') + '</div><p class="join-sub">' + esc(titulo) + '</p>' +
+        '<input class="field" id="in" maxlength="20" autocomplete="nickname" autocapitalize="words" placeholder="O teu nome" aria-label="O teu nome">' +
+        '<button class="btn primary" type="submit">Entrar no jogo</button>' +
+        '<button class="back" type="button" id="b-back">Mudar de PIN</button>' +
+      '</form>';
+    const inp = $('#in'); inp.focus();
+    $('#b-back').onclick = () => { J.pin = null; history.replaceState(null, '', location.pathname); ecraPin(); };
+    $('#f').onsubmit = async (e) => {
+      e.preventDefault();
+      const b = e.submitter; b.disabled = true;
+      try {
+        const r = await rpc('quiz_entrar', { p_pin: J.pin, p_nome: inp.value });
+        J.token = r.token; J.nome = r.nome;
+        guardar.escrever('quiz_jog', { pin: J.pin, token: J.token, nome: J.nome });
+        iniciar();
+      } catch (err) { toast(traduzErro(err), true); inp.focus(); }
+      finally { b.disabled = false; }
+    };
+  }
+
+  // =================================================================
+  //  Sincronização
+  // =================================================================
+  function iniciar() {
+    $('#hdr').hidden = false;
+    $('#h-nome').textContent = J.nome;
+    history.replaceState(null, '', location.pathname + '?pin=' + J.pin);
+    if (J.canal) J.canal.parar();
+    J.canal = QZ.ouvirSala(J.pin, () => {
+      // espalhar os pedidos de 100 telemóveis ao longo de ~0,4 s
+      clearTimeout(J.jit); J.jit = setTimeout(sync, 50 + Math.random() * 350);
+    });
+    sync();
+  }
+
+  let aSync = false, falhas = 0;
+  async function sync() {
+    clearTimeout(J.t);
+    if (aSync) return;
+    aSync = true;
+    try {
+      const e = await rpc('quiz_jogador_estado', { p_token: J.token });
+      falhas = 0; $('#net').hidden = true;
+      aplicar(e);
+    } catch (err) {
+      falhas++;
+      if (falhas >= 2) $('#net').hidden = false;
+    } finally {
+      aSync = false;
+      if (J.token) J.t = setTimeout(sync, J.canal && J.canal.ligado() ? 5000 : 1500);
+    }
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && J.token) sync(); });
+  window.addEventListener('online', () => { if (J.token) sync(); });
+
+  function aplicar(e) {
+    if (e.expulso) { sair('Foste removido do jogo.'); return; }
+    J.e = e;
+    if (e.estado !== 'pergunta') $('#h-pts').textContent = pts(e.pontos);
+    const resp = e.respondeu || (J.local && J.local.idx === e.idx);
+    const chave = e.estado + ':' + e.idx + ':' + (e.estado === 'pergunta' ? (resp ? 'r' : 'q') : '');
+    if (chave === J.chave) return;
+    J.chave = chave;
+    cancelAnimationFrame(J.raf);
+    const f = { lobby: ecraEspera, pergunta: resp ? ecraEnviada : ecraPergunta, revelar: ecraResultado, ranking: ecraPosicao, fim: ecraFim }[e.estado];
+    f && f(e);
+  }
+
+  function sair(msg) {
+    guardar.apagar('quiz_jog');
+    clearTimeout(J.t);
+    if (J.canal) J.canal.parar();
+    Object.assign(J, { token: null, pin: null, canal: null, chave: '', local: null });
+    history.replaceState(null, '', location.pathname);
+    ecraPin(msg);
+  }
+
+  // =================================================================
+  //  Ecrãs de jogo
+  // =================================================================
+  function ecraEspera(e) {
+    app.innerHTML = '<div class="screen"><div class="mid anim-rise">' +
+      '<div class="dots"><i></i><i></i><i></i><i></i></div>' +
+      '<h1 class="big">Estás dentro!</h1>' +
+      '<p class="sub">Procura o teu nome no ecrã grande. O jogo começa já a seguir.</p></div></div>';
+  }
+
+  function ecraPergunta(e) {
+    const p = e.pergunta, n = p.opcoes.length;
+    J.tempo = p.tempo * 1000;
+    J.fimEm = Date.now() + e.restante_ms;
+    app.innerHTML = '<div class="screen">' +
+      '<div class="qhead"><div class="n">Pergunta ' + (e.idx + 1) + ' de ' + e.total + '</div><div class="t">' + esc(p.texto) + '</div></div>' +
+      '<div class="tbar" id="tb"><i id="tbi"></i></div>' +
+      '<div class="grid n' + n + '" id="g">' + p.opcoes.map((o, k) =>
+        '<button class="opt ' + CLASSES[k] + ' anim-pop" style="animation-delay:' + (k * 50) + 'ms" data-k="' + k + '"><span class="letter">' + LETRAS[k] + '</span><span class="tx">' + esc(o) + '</span></button>').join('') +
+      '</div></div>';
+    $('#g').addEventListener('click', (ev) => { const b = ev.target.closest('.opt'); if (b) responder(e.idx, +b.dataset.k, b); });
+    barra();
+  }
+
+  function barra() {
+    const i = $('#tbi'); if (!i) return;
+    const rest = Math.max(0, J.fimEm - Date.now());
+    i.style.transform = 'scaleX(' + (rest / J.tempo) + ')';
+    $('#tb').classList.toggle('low', rest <= 5000);
+    if (rest <= 0) {
+      const g = $('#g');
+      if (g && !g.classList.contains('bloq')) ecraTempo();
+      return;
+    }
+    J.raf = requestAnimationFrame(barra);
+  }
+
+  async function responder(idx, k, btn) {
+    const g = $('#g'); if (g.classList.contains('bloq')) return;
+    g.classList.add('bloq'); btn.classList.add('esc');
+    if (navigator.vibrate) try { navigator.vibrate(30); } catch (e) {}
+    J.local = { idx, k };
+    try {
+      const r = await rpc('quiz_responder', { p_token: J.token, p_idx: idx, p_opcao: k });
+      if (!r.ok && r.motivo === 'fora_de_tempo') { J.local = null; ecraTempo(); return; }
+      J.chave = 'pergunta:' + idx + ':r';
+      ecraEnviada();
+    } catch (err) {
+      J.local = null;
+      g.classList.remove('bloq'); btn.classList.remove('esc');
+      toast(traduzErro(err), true);
+    }
+  }
+
+  function ecraEnviada() {
+    cancelAnimationFrame(J.raf);
+    const k = J.local ? J.local.k : (J.e && J.e.minha_opcao);
+    app.innerHTML = '<div class="screen"><div class="mid anim-pop">' +
+      (k != null ? '<span class="letter ' + CLASSES[k] + '" style="font-size:2.4rem">' + LETRAS[k] + '</span>' : '') +
+      '<h1 class="big">Resposta enviada</h1><p class="sub">Vamos ver se acertaste…</p>' +
+      '<div class="dots" style="margin-top:8px"><i></i><i></i><i></i><i></i></div></div></div>';
+  }
+
+  function ecraTempo() {
+    cancelAnimationFrame(J.raf);
+    app.innerHTML = '<div class="screen"><div class="mid anim-pop">' +
+      '<div class="ico" style="width:84px;height:84px;border-radius:50%;background:var(--surface-2);display:grid;place-items:center">' + ICO.tempo.replace('#fff', 'currentColor') + '</div>' +
+      '<h1 class="big">Acabou o tempo</h1><p class="sub">Fica atento à próxima!</p></div></div>';
+    app.querySelector('.ico svg').style.cssText = 'width:44px;height:44px';
+  }
+
+  function linhaLugar(e) {
+    if (!e.posicao) return '';
+    let s = 'Estás em ' + ordinal(e.posicao) + ' lugar';
+    if (e.frente) s += ' · a ' + pts(e.frente.diferenca) + ' pts de ' + esc(e.frente.nome);
+    return s;
+  }
+
+  function ecraResultado(e) {
+    J.local = null;
+    const p = e.pergunta;
+    let cls, ico, titulo, extra = '';
+    if (!e.respondeu) { cls = 'nada'; ico = ICO.tempo; titulo = 'Sem resposta'; }
+    else if (e.acertou) {
+      cls = 'ok'; ico = ICO.ok; titulo = ['Certo!', 'Boa!', 'Em cheio!', 'Muito bem!'][e.idx % 4];
+      extra = '<div class="gain">+' + pts(e.ganhos) + '</div>' + (e.sequencia >= 2 ? '<div class="streak">' + e.sequencia + ' certas seguidas</div>' : '');
+    } else { cls = 'ko'; ico = ICO.ko; titulo = 'Não foi desta'; }
+    const certa = (!e.acertou && p) ? '<p class="correct">A resposta certa era <b>' + LETRAS[p.correta] + ' · ' + esc(p.opcoes[p.correta]) + '</b></p>' : '';
+    app.innerHTML = '<div class="res ' + cls + '"><div class="ico anim-pop">' + ico + '</div><h1 class="big anim-rise">' + titulo + '</h1>' + extra + certa +
+      '<div class="place">' + linhaLugar(e) + '</div></div>';
+  }
+
+  function ecraPosicao(e) {
+    app.innerHTML = '<div class="screen"><div class="mid anim-rise">' +
+      '<p class="sub">Classificação</p>' +
+      '<div class="pos-num">' + e.posicao + '<sup>º</sup></div>' +
+      '<p class="sub">de ' + e.jogadores + ' jogadores · <b style="color:var(--ink)">' + pts(e.pontos) + ' pts</b></p>' +
+      (e.frente ? '<p class="sub">Estás a ' + pts(e.frente.diferenca) + ' pts de ' + esc(e.frente.nome) + '</p>' : (e.posicao === 1 ? '<p class="sub">Vais à frente!</p>' : '')) +
+      '</div></div>';
+  }
+
+  function ecraFim(e) {
+    const m = e.posicao <= 3 ? '<div class="medal m' + e.posicao + ' anim-pop">' + e.posicao + '</div>' : '<div class="pos-num">' + e.posicao + '<sup>º</sup></div>';
+    app.innerHTML = '<div class="screen"><div class="mid anim-rise">' + m +
+      '<h1 class="big">' + (e.posicao === 1 ? 'Ganhaste!' : e.posicao <= 3 ? 'Ficaste no pódio!' : 'Fim do jogo') + '</h1>' +
+      '<p class="sub">' + ordinal(e.posicao) + ' lugar em ' + e.jogadores + ' · ' + pts(e.pontos) + ' pts</p>' +
+      '<p class="sub">Obrigado por jogares!</p>' +
+      '<button class="btn ghost" id="b-novo" style="margin-top:10px">Entrar noutro jogo</button></div></div>';
+    $('#b-novo').onclick = () => sair();
+    guardar.apagar('quiz_jog');
+    clearTimeout(J.t);
+    if (J.canal) { J.canal.parar(); J.canal = null; }
+    J.token = null;
+  }
+
+  // =================================================================
+  //  Arranque
+  // =================================================================
+  async function arrancar() {
+    if (!QZ.configurado) { app.innerHTML = '<div class="mid"><p class="sub">O jogo ainda não está configurado.</p></div>'; return; }
+    const pinUrl = (new URLSearchParams(location.search).get('pin') || '').replace(/\D/g, '');
+    const g = guardar.ler('quiz_jog');
+    if (g && g.token && (!pinUrl || pinUrl === g.pin)) {
+      try {
+        const e = await rpc('quiz_jogador_estado', { p_token: g.token });
+        if (!e.expulso && e.estado !== 'fim') { Object.assign(J, g); iniciar(); return; }
+      } catch (err) {}
+      guardar.apagar('quiz_jog');
+    }
+    if (pinUrl.length === 6) {
+      ecraPin();
+      $('#in').value = pinUrl;
+      if (await verificarPin(pinUrl)) return;
+    } else ecraPin();
+  }
+  arrancar();
+})();
+</script>
+</body>
+</html>

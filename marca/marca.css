@@ -1,0 +1,29 @@
+/* Marca: SmartCake — cores do logótipo (#714737 chocolate, #E25E1C laranja) */
+@font-face { font-family: "Nunito"; src: url(fonts/nunito-400.woff2) format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Nunito"; src: url(fonts/nunito-600.woff2) format("woff2"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "Nunito"; src: url(fonts/nunito-700.woff2) format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Nunito"; src: url(fonts/nunito-800.woff2) format("woff2"); font-weight: 800; font-display: swap; }
+@font-face { font-family: "Nunito"; src: url(fonts/nunito-900.woff2) format("woff2"); font-weight: 900; font-display: swap; }
+
+:root {
+  --font: "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --bg: #22150F;
+  --surface: #33221A;
+  --surface-2: #463026;
+  --surface-hover: #553A2E;
+  --line: rgba(251, 243, 234, .11);
+  --ink: #FBF3EA;
+  --muted: #C7B1A2;
+  --accent: #E25E1C;
+  --accent-hover: #EE7234;
+  --accent-ink: #FFFFFF;
+
+  --a: #E25E1C;  --a-ink: #fff;
+  --b: #2E8C7C;  --b-ink: #fff;
+  --c: #F2B33D;  --c-ink: #2A1708;
+  --d: #B73C64;  --d-ink: #fff;
+
+  --ok: #3A9F5A;
+  --ko: #D2403C;
+}
