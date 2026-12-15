@@ -588,7 +588,7 @@
 
   function aplicar(h) {
     S.h = h;
-    $('#g-marca').innerHTML = QZ.marca(h.titulo);
+    if (S.marcaTitulo !== h.titulo) { S.marcaTitulo = h.titulo; $('#g-marca').innerHTML = QZ.marca(h.titulo); }
     $('#g-pin').textContent = h.pin;
     $('#g-prog').textContent = h.idx >= 0 && h.estado !== 'fim' ? 'Pergunta ' + (h.idx + 1) + ' de ' + h.total : '';
     const chave = h.estado + ':' + h.idx;
