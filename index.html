@@ -109,18 +109,38 @@
   // =================================================================
   //  Entrada: PIN e nome
   // =================================================================
-  function ecraPin(msg) {
+  // Jogo aberto mais recente (para quem lê o QR fixo das mesas, sem PIN)
+  async function jogoAberto() {
+    try { const r = await rpc('quiz_jogo_aberto'); return r && r.ok ? r : null; } catch (e) { return null; }
+  }
+  let procura = 0;
+  function pararProcura() { clearTimeout(procura); procura = 0; }
+  function agendarProcura() {
+    clearTimeout(procura);
+    const eu = procura = setTimeout(async () => {
+      const noPin = () => { const i = $('#in'); return procura === eu && i && i.classList.contains('pin') ? i : null; };
+      let inp = noPin(); if (!inp) return;
+      if (document.hidden || inp.value) return agendarProcura();
+      const a = await jogoAberto();
+      inp = noPin(); if (!inp) return;
+      if (a && !inp.value) { J.pin = a.pin; ecraNome(a.titulo); } else agendarProcura();
+    }, 4000 + Math.random() * 3000);
+  }
+
+  // procurar = true: ainda não há jogo aberto; fica à espera e entra sozinho quando abrir
+  function ecraPin(msg, procurar) {
+    pararProcura();
     $('#hdr').hidden = true;
     app.innerHTML =
       '<form class="join anim-rise" id="f">' +
         '<div class="join-logo">' + QZ.marca('') + '</div>' + (QZ.MARCA.logo ? '<p class="join-sub">' + esc(QZ.MARCA.nome) + '</p>' : '<div class="brand">' + QZ.marca() + '</div>') +
         '<input class="field pin" id="in" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="PIN do jogo" aria-label="PIN do jogo">' +
         '<button class="btn primary" type="submit">Continuar</button>' +
-        '<p class="hint">' + esc(msg || 'O PIN está no ecrã grande.') + '</p>' +
+        '<p class="hint">' + esc(msg || (procurar ? 'O jogo ainda não abriu. Fica nesta página e entras assim que começar.' : 'O PIN está no ecrã grande.')) + '</p>' +
       '</form>';
     const inp = $('#in');
     inp.addEventListener('input', () => { inp.value = inp.value.replace(/\D/g, '').slice(0, 6); });
-    inp.focus();
+    if (procurar) agendarProcura(); else inp.focus();
     $('#f').onsubmit = async (e) => {
       e.preventDefault();
       const pin = inp.value.trim();
@@ -142,12 +162,13 @@
   }
 
   function ecraNome(titulo) {
+    pararProcura();
     app.innerHTML =
       '<form class="join anim-rise" id="f">' +
         '<div class="join-logo">' + QZ.marca('') + '</div><p class="join-sub">' + esc(titulo) + '</p>' +
         '<input class="field" id="in" maxlength="20" autocomplete="nickname" autocapitalize="words" placeholder="O teu nome" aria-label="O teu nome">' +
         '<button class="btn primary" type="submit">Entrar no jogo</button>' +
-        '<button class="back" type="button" id="b-back">Mudar de PIN</button>' +
+        '<button class="back" type="button" id="b-back">Entrar com outro PIN</button>' +
       '</form>';
     const inp = $('#in'); inp.focus();
     $('#b-back').onclick = () => { J.pin = null; history.replaceState(null, '', location.pathname); ecraPin(); };
@@ -218,7 +239,7 @@
     if (J.canal) J.canal.parar();
     Object.assign(J, { token: null, pin: null, canal: null, chave: '', local: null });
     history.replaceState(null, '', location.pathname);
-    ecraPin(msg);
+    ecraPin(msg, !msg);
   }
 
   // =================================================================
@@ -342,8 +363,10 @@
   async function arrancar() {
     if (!QZ.configurado) { app.innerHTML = '<div class="mid"><p class="sub">O jogo ainda não está configurado.</p></div>'; return; }
     const pinUrl = (new URLSearchParams(location.search).get('pin') || '').replace(/\D/g, '');
+    const aberto = pinUrl ? null : await jogoAberto();
     const g = guardar.ler('quiz_jog');
-    if (g && g.token && (!pinUrl || pinUrl === g.pin)) {
+    // retoma a sessão guardada, exceto se entretanto abriu outro jogo mais recente
+    if (g && g.token && (pinUrl ? pinUrl === g.pin : (!aberto || aberto.pin === g.pin))) {
       try {
         const e = await rpc('quiz_jogador_estado', { p_token: g.token });
         if (!e.expulso && e.estado !== 'fim') { Object.assign(J, g); iniciar(); return; }
@@ -354,7 +377,8 @@
       ecraPin();
       $('#in').value = pinUrl;
       if (await verificarPin(pinUrl)) return;
-    } else ecraPin();
+    } else if (aberto) { J.pin = aberto.pin; ecraNome(aberto.titulo); }
+    else ecraPin(null, true);
   }
   arrancar();
 })();
