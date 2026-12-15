@@ -42,7 +42,9 @@
 
   /* pergunta */
   .qhead { padding: 4px 0 12px; }
-  .qhead .n { color: var(--muted); font-weight: 700; font-size: .85rem; letter-spacing: .06em; text-transform: uppercase; }
+  .qhead .n { display: flex; justify-content: space-between; gap: 12px; color: var(--muted); font-weight: 700; font-size: .85rem; letter-spacing: .06em; text-transform: uppercase; }
+  .qhead .sec { color: var(--ink); font-weight: 800; text-transform: none; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+  .qhead.so { padding-bottom: 8px; }
   .qhead .t { font-weight: 800; font-size: clamp(1.05rem, 4.6vw, 1.35rem); line-height: 1.3; margin-top: 4px; }
   .tbar { height: 8px; border-radius: 99px; background: var(--surface-2); overflow: hidden; margin-bottom: 14px; }
   .tbar i { display: block; height: 100%; width: 100%; background: var(--accent); border-radius: inherit; transform-origin: left; }
@@ -257,7 +259,7 @@
     J.tempo = p.tempo * 1000;
     J.fimEm = Date.now() + e.restante_ms;
     app.innerHTML = '<div class="screen">' +
-      '<div class="qhead"><div class="n">Pergunta ' + (e.idx + 1) + ' de ' + e.total + '</div><div class="t">' + esc(p.texto) + '</div></div>' +
+      '<div class="qhead"><div class="n"><span>Pergunta ' + (e.idx + 1) + ' de ' + e.total + '</span><span class="sec" id="tsec"></span></div><div class="t">' + esc(p.texto) + '</div></div>' +
       '<div class="tbar" id="tb"><i id="tbi"></i></div>' +
       '<div class="grid n' + n + '" id="g">' + p.opcoes.map((o, k) =>
         '<button class="opt ' + CLASSES[k] + ' anim-pop" style="animation-delay:' + (k * 50) + 'ms" data-k="' + k + '"><span class="letter">' + LETRAS[k] + '</span><span class="tx">' + esc(o) + '</span></button>').join('') +
@@ -271,6 +273,7 @@
     const rest = Math.max(0, J.fimEm - Date.now());
     i.style.transform = 'scaleX(' + (rest / J.tempo) + ')';
     $('#tb').classList.toggle('low', rest <= 5000);
+    const sec = $('#tsec'); if (sec) sec.textContent = Math.ceil(rest / 1000) + ' s';
     if (rest <= 0) {
       const g = $('#g');
       if (g && !g.classList.contains('bloq')) ecraTempo();
@@ -296,13 +299,20 @@
     }
   }
 
-  function ecraEnviada() {
+  // Depois de responder: o tempo continua a contar até ao fim da pergunta
+  function ecraEnviada(e) {
     cancelAnimationFrame(J.raf);
+    if (e && e.pergunta && e.restante_ms != null) { J.tempo = e.pergunta.tempo * 1000; J.fimEm = Date.now() + e.restante_ms; }
     const k = J.local ? J.local.k : (J.e && J.e.minha_opcao);
-    app.innerHTML = '<div class="screen"><div class="mid anim-pop">' +
+    const est = e || J.e;
+    app.innerHTML = '<div class="screen">' +
+      (J.tempo ? '<div class="qhead so"><div class="n"><span>' + (est ? 'Pergunta ' + (est.idx + 1) + ' de ' + est.total : '') + '</span><span class="sec" id="tsec"></span></div></div>' +
+        '<div class="tbar" id="tb"><i id="tbi"></i></div>' : '') +
+      '<div class="mid anim-pop">' +
       (k != null ? '<span class="letter ' + CLASSES[k] + '" style="font-size:2.4rem">' + LETRAS[k] + '</span>' : '') +
       '<h1 class="big">Resposta enviada</h1><p class="sub">Vamos ver se acertaste…</p>' +
       '<div class="dots" style="margin-top:8px"><i></i><i></i><i></i><i></i></div></div></div>';
+    barra();
   }
 
   function ecraTempo() {
