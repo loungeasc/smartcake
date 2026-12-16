@@ -84,6 +84,7 @@
   .medal.m1 { background: var(--accent); color: var(--accent-ink); }
   .medal.m2 { background: #C9D2E0; color: #1b2436; }
   .medal.m3 { background: #D98A4F; color: #fff; }
+  .medal.mp { background: var(--surface-2); color: var(--ink); box-shadow: inset 0 0 0 4px var(--accent); }
 </style>
 </head>
 <body>
@@ -341,7 +342,8 @@
     } else { cls = 'ko'; ico = ICO.ko; titulo = 'Não foi desta'; }
     const certa = (!e.acertou && p) ? '<p class="correct">A resposta certa era <b>' + LETRAS[p.correta] + ' · ' + esc(p.opcoes[p.correta]) + '</b></p>' : '';
     app.innerHTML = '<div class="res ' + cls + '"><div class="ico anim-pop">' + ico + '</div><h1 class="big anim-rise">' + titulo + '</h1>' + extra + certa +
-      '<div class="place">' + linhaLugar(e) + '</div></div>';
+      // na última pergunta não se mostra a posição: os vencedores são revelados no ecrã grande
+      '<div class="place">' + (e.idx >= e.total - 1 ? 'Olha para o ecrã grande: vão ser revelados os vencedores.' : linhaLugar(e)) + '</div></div>';
   }
 
   function ecraPosicao(e) {
@@ -354,9 +356,12 @@
   }
 
   function ecraFim(e) {
-    const m = e.posicao <= 3 ? '<div class="medal m' + e.posicao + ' anim-pop">' + e.posicao + '</div>' : '<div class="pos-num">' + e.posicao + '<sup>º</sup></div>';
+    const np = Math.max(3, parseInt(QZ.cfg.PREMIADOS, 10) || 3);   // lugares premiados
+    const m = e.posicao <= 3 ? '<div class="medal m' + e.posicao + ' anim-pop">' + e.posicao + '</div>'
+      : e.posicao <= np ? '<div class="medal mp anim-pop">' + e.posicao + '</div>'
+      : '<div class="pos-num">' + e.posicao + '<sup>º</sup></div>';
     app.innerHTML = '<div class="screen"><div class="mid anim-rise">' + m +
-      '<h1 class="big">' + (e.posicao === 1 ? 'Ganhaste!' : e.posicao <= 3 ? 'Ficaste no pódio!' : 'Fim do jogo') + '</h1>' +
+      '<h1 class="big">' + (e.posicao === 1 ? 'Ganhaste!' : e.posicao <= 3 ? 'Ficaste no pódio!' : e.posicao <= np ? 'Estás nos premiados!' : 'Fim do jogo') + '</h1>' +
       '<p class="sub">' + ordinal(e.posicao) + ' lugar em ' + e.jogadores + ' · ' + pts(e.pontos) + ' pts</p>' +
       '<p class="sub">Obrigado por jogares!</p>' +
       '<button class="btn ghost" id="b-novo" style="margin-top:10px">Entrar noutro jogo</button></div></div>';

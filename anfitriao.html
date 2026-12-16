@@ -151,6 +151,35 @@
   .pcol.p2 .nm, .pcol.p2 .pt { animation: rise .5s 1.6s var(--ease) both; }
   .pcol.p3 .nm, .pcol.p3 .pt { animation: rise .5s 1s var(--ease) both; }
   @keyframes grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+  /* revelação dos vencedores, do último para o primeiro */
+  .sus { width: min(1100px, 100%); margin: 0 auto; display: grid; gap: 1.4vh; }
+  .srow { display: flex; align-items: center; gap: 1.6vw; padding: 1.8vh 2vw; border-radius: var(--r); background: var(--surface); font-size: clamp(1.1rem, 2.4vw, 2.1rem); font-weight: 700; transition: opacity .4s, background .4s, box-shadow .4s, transform .4s var(--ease); }
+  .srow .pos { width: 2.6em; font-weight: 800; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .srow .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .srow .pt { font-weight: 800; font-variant-numeric: tabular-nums; min-width: 5.5em; text-align: right; }
+  .srow.oculto { opacity: .5; }
+  .srow.oculto .nm { color: var(--muted); letter-spacing: .35em; }
+  .srow.rodar { transform: scale(1.03); box-shadow: 0 0 0 3px var(--accent), 0 0 46px rgba(226, 94, 28, .5); animation: tremer .11s linear infinite; }
+  .srow.rodar .nm { filter: blur(1.2px); opacity: .8; }
+  .srow.rodar .pos { color: var(--accent); }
+  .srow.revelado { animation: pousar .7s var(--ease) both; }
+  .srow.revelado .pos { color: var(--accent); }
+  .srow.primeiro.revelado { background: var(--accent); color: var(--accent-ink); animation-name: pousar1; }
+  .srow.primeiro.revelado .pos { color: var(--accent-ink); }
+  @keyframes tremer { 0%, 100% { translate: 0 0; } 25% { translate: -2px 0; } 75% { translate: 2px 0; } }
+  @keyframes pousar { 0% { transform: scale(1.14); } 55% { transform: scale(.98); } 100% { transform: scale(1); } }
+  @keyframes pousar1 { 0% { transform: scale(1.2); } 55% { transform: scale(1.02); } 100% { transform: scale(1.05); } }
+  .confete { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 50; }
+  .confete i { position: absolute; top: -4vh; width: 1.1vh; height: 2.2vh; border-radius: 2px; animation: cair linear both; }
+  @keyframes cair { to { transform: translateY(112vh) rotate(900deg); } }
+  .podium.mais .pcol.p1 .blk { height: 29vh; }
+  .podium.mais .pcol.p2 .blk { height: 20vh; }
+  .podium.mais .pcol.p3 .blk { height: 13vh; }
+  .premios { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.2vh 1.2vw; padding-bottom: 1.8vh; }
+  .prem { display: flex; align-items: center; gap: 1vw; min-width: 22vw; max-width: 30vw; padding: 1.5vh 1.6vw; border-radius: var(--r); background: var(--surface); box-shadow: inset 0 0 0 2px var(--accent); font-size: clamp(1.05rem, 2.1vw, 1.9rem); font-weight: 800; animation: rise .5s 2.8s var(--ease) both; }
+  .prem .ps { color: var(--accent); font-variant-numeric: tabular-nums; }
+  .prem .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .prem .pt { color: var(--muted); font-size: .68em; font-variant-numeric: tabular-nums; }
   .rest { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 22px; color: var(--muted); font-weight: 700; font-size: clamp(.9rem, 1.4vw, 1.2rem); padding-bottom: 1vh; }
   .rest b { color: var(--ink); }
 
@@ -184,6 +213,10 @@
     .pcol { width: 31%; }
     .pcol .nm { font-size: 1.05rem; }
     .pcol .pt { font-size: .8rem; }
+    .sus { gap: 8px; }
+    .srow { padding: 12px 14px; gap: 12px; font-size: 1.05rem; }
+    .premios { flex-direction: column; gap: 8px; padding-bottom: 10px; }
+    .prem { min-width: 0; max-width: none; padding: 10px 14px; gap: 10px; font-size: 1.05rem; }
   }
 </style>
 </head>
@@ -280,6 +313,7 @@
   const vistas = ['v-config', 'v-login', 'v-biblioteca', 'v-editor', 'v-jogo'];
   function mostrar(id) { vistas.forEach((v) => { $('#' + v).hidden = v !== id; }); window.scrollTo(0, 0); }
 
+  const PREMIADOS = Math.max(3, parseInt(QZ.cfg.PREMIADOS, 10) || 3);   // lugares premiados
   const S = { senha: null, lista: [], ed: null, edSujo: false, jogo: null, h: null, chave: '', fimEm: 0, revelando: false, raf: 0, poll: 0 };
 
   const ICON = {
@@ -580,7 +614,7 @@
   }
 
   async function entrarJogo(token) {
-    S.jogo = { token }; S.h = null; S.chave = ''; S.revelando = false;
+    S.jogo = { token }; S.h = null; S.chave = ''; S.revelando = false; S.rev = null;
     mostrar('v-jogo');
     await atualizar();
     clearInterval(S.poll);
@@ -589,7 +623,7 @@
 
   function sairJogo() {
     clearInterval(S.poll); cancelAnimationFrame(S.raf);
-    S.jogo = null; S.h = null;
+    S.jogo = null; S.h = null; S.rev = null;
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     abrirBiblioteca();
   }
@@ -615,6 +649,7 @@
     S.h = h;
     if (S.marcaTitulo !== h.titulo) { S.marcaTitulo = h.titulo; $('#g-marca').innerHTML = QZ.marca(h.titulo); }
     $('#g-pin').textContent = h.pin;
+    if (S.rev) { if (h.estado !== 'fim') return; S.rev = null; }   // a revelar os vencedores: não redesenhar
     $('#g-prog').textContent = h.idx >= 0 && h.estado !== 'fim' ? 'Pergunta ' + (h.idx + 1) + ' de ' + h.total : '';
     const chave = h.estado + ':' + h.idx;
     if (chave !== S.chave) { S.chave = chave; desenharJogo(h); }
@@ -625,7 +660,7 @@
   function botaoNext(h) {
     const b = $('#b-next');
     const ultima = h.idx >= h.total - 1;
-    const txt = { lobby: 'Começar', pergunta: 'Mostrar resposta', revelar: 'Classificação', ranking: ultima ? 'Ver pódio' : 'Próxima pergunta', fim: 'Sair do jogo' }[h.estado];
+    const txt = { lobby: 'Começar', pergunta: 'Mostrar resposta', revelar: ultima ? 'Revelar vencedores' : 'Classificação', ranking: ultima ? 'Ver pódio' : 'Próxima pergunta', fim: 'Sair do jogo' }[h.estado];
     b.textContent = txt;
     b.disabled = h.estado === 'lobby' && h.jogadores.length === 0;
     $('#b-terminar').hidden = h.estado === 'fim';
@@ -633,14 +668,15 @@
 
   function avancar() {
     const h = S.h; if (!h || $('#b-next').disabled) return;
+    if (S.rev) return revelarProximo();
     if (h.estado === 'lobby') acao('quiz_abrir_pergunta', { p_idx: 0 });
     else if (h.estado === 'pergunta') revelar();
-    else if (h.estado === 'revelar') acao('quiz_mostrar_ranking');
+    else if (h.estado === 'revelar') h.idx >= h.total - 1 ? iniciarRevelacao() : acao('quiz_mostrar_ranking');
     else if (h.estado === 'ranking') h.idx >= h.total - 1 ? acao('quiz_terminar') : acao('quiz_abrir_pergunta', { p_idx: h.idx + 1 });
     else if (h.estado === 'fim') { guardar.apagar('quiz_jogo', true); sairJogo(); }
   }
   $('#b-next').onclick = avancar;
-  $('#b-terminar').onclick = () => { if (confirm('Terminar o jogo agora e mostrar o pódio?')) acao('quiz_terminar'); };
+  $('#b-terminar').onclick = () => { if (confirm('Terminar o jogo agora e mostrar o pódio?')) { S.rev = null; acao('quiz_terminar'); } };
   $('#b-ecra').onclick = ecra;
   function ecra() { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); }
   document.addEventListener('keydown', (e) => {
@@ -648,6 +684,56 @@
     if (e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowRight') { e.preventDefault(); avancar(); }
     if (e.key === 'f' || e.key === 'F') ecra();
   });
+
+  // ---------- revelação dos vencedores: do último premiado para o primeiro, um de cada vez ----------
+  function iniciarRevelacao() {
+    const h = S.h, top = h.jogadores.slice(0, PREMIADOS);
+    if (!top.length) return acao('quiz_terminar');
+    cancelAnimationFrame(S.raf);
+    S.rev = { top, nomes: h.jogadores.map((j) => j.nome), prox: top.length - 1, rodar: false };
+    $('#g-prog').textContent = '';
+    $('#g-main').innerHTML = '<div class="rank-title anim-rise">' + (top.length > 3 ? 'Os ' + top.length + ' premiados' : 'Os vencedores') + '</div><div class="sus">' +
+      top.map((j, i) => '<div class="srow oculto' + (i === 0 ? ' primeiro' : '') + '" id="sr' + i + '"><span class="pos">' + (i + 1) + '.º</span><span class="nm">? ? ?</span><span class="pt"></span></div>').join('') + '</div>';
+    botaoRevelacao();
+  }
+  function botaoRevelacao() {
+    const r = S.rev, b = $('#b-next');
+    b.disabled = r.rodar;
+    b.textContent = r.prox >= 0 ? 'Revelar ' + (r.prox + 1) + '.º lugar' : 'Ver classificação final';
+  }
+  function revelarProximo() {
+    const r = S.rev; if (!r || r.rodar) return;
+    if (r.prox < 0) { S.rev = null; S.chave = ''; return acao('quiz_terminar'); }
+    const i = r.prox, j = r.top[i], linha = $('#sr' + i), nm = $('.nm', linha);
+    r.rodar = true; botaoRevelacao();
+    linha.classList.remove('oculto'); linha.classList.add('rodar');
+    // suspense: os nomes passam depressa e vão abrandando; mais tempo no pódio e ainda mais no 1.º
+    const dur = i === 0 ? 4500 : i <= 2 ? 3200 : 2400, t0 = performance.now();
+    (function passo() {
+      if (S.rev !== r) return;
+      const dt = performance.now() - t0;
+      if (dt >= dur) {
+        nm.textContent = j.nome; $('.pt', linha).textContent = pts(j.pontos) + ' pts';
+        linha.classList.remove('rodar'); linha.classList.add('revelado');
+        if (i === 0) confete();
+        r.prox = i - 1; r.rodar = false; botaoRevelacao();
+        return;
+      }
+      nm.textContent = r.nomes[Math.floor(Math.random() * r.nomes.length)];
+      setTimeout(passo, 60 + 280 * Math.pow(dt / dur, 3));
+    })();
+  }
+  function confete() {
+    if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const c = document.createElement('div'); c.className = 'confete';
+    const cores = ['var(--a)', 'var(--b)', 'var(--c)', 'var(--d)', 'var(--ink)'];
+    for (let k = 0; k < 110; k++) {
+      const p = document.createElement('i');
+      p.style.cssText = 'left:' + (Math.random() * 100) + '%;background:' + cores[k % cores.length] + ';animation-duration:' + (2.6 + Math.random() * 2.6) + 's;animation-delay:' + (Math.random() * 1.6) + 's;opacity:' + (.75 + Math.random() * .25);
+      c.appendChild(p);
+    }
+    document.body.appendChild(c); setTimeout(() => c.remove(), 7500);
+  }
 
   async function revelar() {
     if (S.revelando) return;
@@ -699,7 +785,7 @@
         '<div class="summary"><b>' + certos + '</b> de <b>' + h.jogadores.length + '</b> acertaram</div></div></div>';
       requestAnimationFrame(() => requestAnimationFrame(() => document.querySelectorAll('.dcol .bar').forEach((b) => { b.style.height = 'calc(' + b.dataset.h + '% * .8)'; })));
     } else if (h.estado === 'ranking') {
-      const top = h.jogadores.slice(0, 5);
+      const top = h.jogadores.slice(0, Math.max(5, PREMIADOS));
       m.innerHTML = '<div class="rank-title anim-rise">Classificação</div><div class="rank">' + top.map((j, i) =>
         '<div class="rrow anim-rise" style="animation-delay:' + (i * 90) + 'ms"><span class="pos">' + (i + 1) + '</span><span class="nm">' + esc(j.nome) + '</span>' +
         (j.sequencia >= 3 ? '<span class="streak">' + j.sequencia + ' seguidas</span>' : '') +
@@ -708,8 +794,11 @@
     } else if (h.estado === 'fim') {
       const j = h.jogadores;
       const col = (x, n) => x ? '<div class="pcol p' + n + '"><div class="nm">' + esc(x.nome) + '</div><div class="pt">' + pts(x.pontos) + ' pts</div><div class="blk">' + n + '</div></div>' : '';
-      m.innerHTML = '<div class="rank-title anim-rise">Pódio</div><div class="podium">' + col(j[1], 2) + col(j[0], 1) + col(j[2], 3) + '</div>' +
-        (j.length > 3 ? '<div class="rest">' + j.slice(3, 12).map((x, i) => '<span>' + (i + 4) + '. <b>' + esc(x.nome) + '</b> ' + pts(x.pontos) + '</span>').join('') + '</div>' : '') +
+      const extra = j.slice(3, PREMIADOS);   // premiados fora do pódio (4.º, 5.º, 6.º…)
+      m.innerHTML = '<div class="rank-title anim-rise">' + (PREMIADOS > 3 ? 'Os ' + PREMIADOS + ' premiados' : 'Pódio') + '</div>' +
+        '<div class="podium' + (extra.length ? ' mais' : '') + '">' + col(j[1], 2) + col(j[0], 1) + col(j[2], 3) + '</div>' +
+        (extra.length ? '<div class="premios">' + extra.map((x, i) => '<div class="prem"><span class="ps">' + (i + 4) + '.º</span><span class="nm">' + esc(x.nome) + '</span><span class="pt">' + pts(x.pontos) + ' pts</span></div>').join('') + '</div>' : '') +
+        (j.length > Math.max(3, PREMIADOS) ? '<div class="rest">' + j.slice(Math.max(3, PREMIADOS), 12).map((x, i) => '<span>' + (i + Math.max(3, PREMIADOS) + 1) + '. <b>' + esc(x.nome) + '</b> ' + pts(x.pontos) + '</span>').join('') + '</div>' : '') +
         '<div style="text-align:center;padding-bottom:1vh"><button class="btn ghost sm" id="b-csv">Descarregar resultados (CSV)</button></div>';
       $('#b-csv').onclick = () => descarregar('resultados-' + h.pin + '.csv',
         [['Posição', 'Nome', 'Pontos']].concat(j.map((x, i) => [i + 1, x.nome, x.pontos])).map((l) => l.map(csvCampo).join(';')).join('\r\n'));

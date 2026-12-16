@@ -8,6 +8,9 @@ window.QUIZ_CONFIG = {
   // Endereço mostrado no ecrã do projetor. Vazio = usa o endereço onde o site está (recomendado no Vercel).
   ENDERECO_JOGADORES: '',
 
+  // Quantos lugares são premiados: aparecem todos na classificação e no ecrã final
+  PREMIADOS: 6,
+
   MARCA: {
     nome: 'Quiz SmartCake',
     logo: 'marca/logo-claro.svg',      // versão clara, para fundo escuro
