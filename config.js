@@ -11,6 +11,10 @@ window.QUIZ_CONFIG = {
   // Quantos lugares são premiados: aparecem todos na classificação e no ecrã final
   PREMIADOS: 6,
 
+  // Nas últimas N perguntas a classificação não aparece (nem no projetor nem nos telemóveis),
+  // para guardar a surpresa até à revelação dos vencedores. 1 = só a última.
+  SEM_CLASSIFICACAO_NAS_ULTIMAS: 5,
+
   MARCA: {
     nome: 'Quiz SmartCake',
     logo: 'marca/logo-claro.svg',      // versão clara, para fundo escuro
