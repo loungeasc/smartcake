@@ -228,12 +228,13 @@
     J.e = e;
     if (e.estado !== 'pergunta') $('#h-pts').textContent = pts(e.pontos);
     const resp = e.respondeu || (J.local && J.local.idx === e.idx);
-    const chave = e.estado + ':' + e.idx + ':' + (e.estado === 'pergunta' ? (resp ? 'r' : 'q') : '');
+    const sep = e.separador && e.estado !== 'pergunta' && e.estado !== 'fim' ? e.separador : '';   // separador no ecrã grande
+    const chave = e.estado + ':' + e.idx + ':' + (e.estado === 'pergunta' ? (resp ? 'r' : 'q') : '') + (sep ? ':' + sep : '');
     if (chave === J.chave) return;
     J.chave = chave;
     cancelAnimationFrame(J.raf);
     const f = { lobby: ecraEspera, pergunta: resp ? ecraEnviada : ecraPergunta, revelar: ecraResultado, ranking: ecraPosicao, fim: ecraFim }[e.estado];
-    f && f(e);
+    if (sep) ecraSeparador(sep); else f && f(e);
   }
 
   function sair(msg) {
@@ -248,6 +249,16 @@
   // =================================================================
   //  Ecrãs de jogo
   // =================================================================
+  const rotulo = (e) => !e ? '' : e.teste ? 'Pergunta de teste' : 'Pergunta ' + (e.num || e.idx + 1) + ' de ' + (e.total_reais || e.total);
+
+  // Enquanto o ecrã grande mostra um separador à espera do anfitrião
+  function ecraSeparador(tipo) {
+    app.innerHTML = '<div class="screen"><div class="mid anim-rise">' + (tipo === 'teste'
+      ? '<p class="sub">Aquecimento</p><h1 class="big">Pergunta de teste</h1><p class="sub">Não conta para a pontuação final. Serve só para experimentares.</p>'
+      : '<p class="sub">Acabou o aquecimento</p><h1 class="big">Agora é a sério</h1><p class="sub">A pontuação começa do zero. Olha para o ecrã grande.</p>') +
+      '</div></div>';
+  }
+
   function ecraEspera(e) {
     app.innerHTML = '<div class="screen"><div class="mid anim-rise">' +
       '<div class="dots"><i></i><i></i><i></i><i></i></div>' +
@@ -260,7 +271,7 @@
     J.tempo = p.tempo * 1000;
     J.fimEm = Date.now() + e.restante_ms;
     app.innerHTML = '<div class="screen">' +
-      '<div class="qhead"><div class="n"><span>Pergunta ' + (e.idx + 1) + ' de ' + e.total + '</span><span class="sec" id="tsec"></span></div><div class="t">' + esc(p.texto) + '</div></div>' +
+      '<div class="qhead"><div class="n"><span>' + rotulo(e) + '</span><span class="sec" id="tsec"></span></div><div class="t">' + esc(p.texto) + '</div></div>' +
       '<div class="tbar" id="tb"><i id="tbi"></i></div>' +
       '<div class="grid n' + n + '" id="g">' + p.opcoes.map((o, k) =>
         '<button class="opt ' + CLASSES[k] + ' anim-pop" style="animation-delay:' + (k * 50) + 'ms" data-k="' + k + '"><span class="letter">' + LETRAS[k] + '</span><span class="tx">' + esc(o) + '</span></button>').join('') +
@@ -271,10 +282,10 @@
 
   function barra() {
     const i = $('#tbi'); if (!i) return;
-    const rest = Math.max(0, J.fimEm - Date.now());
-    i.style.transform = 'scaleX(' + (rest / J.tempo) + ')';
+    const rest = Math.max(0, J.fimEm - Date.now()), vis = Math.min(rest, J.tempo);   // durante o aviso a barra fica cheia
+    i.style.transform = 'scaleX(' + (vis / J.tempo) + ')';
     $('#tb').classList.toggle('low', rest <= 5000);
-    const sec = $('#tsec'); if (sec) sec.textContent = Math.ceil(rest / 1000) + ' s';
+    const sec = $('#tsec'); if (sec) sec.textContent = Math.ceil(vis / 1000) + ' s';
     if (rest <= 0) {
       const g = $('#g');
       if (g && !g.classList.contains('bloq')) ecraTempo();
@@ -291,6 +302,7 @@
     try {
       const r = await rpc('quiz_responder', { p_token: J.token, p_idx: idx, p_opcao: k });
       if (!r.ok && r.motivo === 'fora_de_tempo') { J.local = null; ecraTempo(); return; }
+      if (!r.ok && r.motivo === 'cedo') { J.local = null; g.classList.remove('bloq'); btn.classList.remove('esc'); return; }
       J.chave = 'pergunta:' + idx + ':r';
       ecraEnviada();
     } catch (err) {
@@ -307,7 +319,7 @@
     const k = J.local ? J.local.k : (J.e && J.e.minha_opcao);
     const est = e || J.e;
     app.innerHTML = '<div class="screen">' +
-      (J.tempo ? '<div class="qhead so"><div class="n"><span>' + (est ? 'Pergunta ' + (est.idx + 1) + ' de ' + est.total : '') + '</span><span class="sec" id="tsec"></span></div></div>' +
+      (J.tempo ? '<div class="qhead so"><div class="n"><span>' + rotulo(est) + '</span><span class="sec" id="tsec"></span></div></div>' +
         '<div class="tbar" id="tb"><i id="tbi"></i></div>' : '') +
       '<div class="mid anim-pop">' +
       (k != null ? '<span class="letter ' + CLASSES[k] + '" style="font-size:2.4rem">' + LETRAS[k] + '</span>' : '') +
@@ -338,17 +350,25 @@
     if (!e.respondeu) { cls = 'nada'; ico = ICO.tempo; titulo = 'Sem resposta'; }
     else if (e.acertou) {
       cls = 'ok'; ico = ICO.ok; titulo = ['Certo!', 'Boa!', 'Em cheio!', 'Muito bem!'][e.idx % 4];
-      extra = '<div class="gain">+' + pts(e.ganhos) + '</div>' + (e.sequencia >= 2 ? '<div class="streak">' + e.sequencia + ' certas seguidas</div>' : '');
+      extra = e.teste ? '<div class="gain">Não conta para a pontuação</div>'
+        : '<div class="gain">+' + pts(e.ganhos) + '</div>' + (e.sequencia >= 2 ? '<div class="streak">' + e.sequencia + ' certas seguidas</div>' : '');
     } else { cls = 'ko'; ico = ICO.ko; titulo = 'Não foi desta'; }
     const certa = (!e.acertou && p) ? '<p class="correct">A resposta certa era <b>' + LETRAS[p.correta] + ' · ' + esc(p.opcoes[p.correta]) + '</b></p>' : '';
     app.innerHTML = '<div class="res ' + cls + '"><div class="ico anim-pop">' + ico + '</div><h1 class="big anim-rise">' + titulo + '</h1>' + extra + certa +
       // na última pergunta não se mostra a posição: os vencedores são revelados no ecrã grande
-      '<div class="place">' + (e.idx >= e.total - 1 ? 'Olha para o ecrã grande: vão ser revelados os vencedores.'
+      '<div class="place">' + (e.teste ? (e.acertou && e.posicao ? 'Rapidez: ' + ordinal(e.posicao) + ' lugar · era só para aquecer' : 'Era só para aquecer: esta não conta.')
+        : e.idx >= e.total - 1 ? 'Olha para o ecrã grande: vão ser revelados os vencedores.'
         : e.idx >= e.total - Math.max(1, parseInt(QZ.cfg.SEM_CLASSIFICACAO_NAS_ULTIMAS, 10) || 1) ? 'A classificação fica em segredo até ao fim.'
         : linhaLugar(e)) + '</div></div>';
   }
 
   function ecraPosicao(e) {
+    if (e.teste) {   // depois da pergunta de teste: lugar em rapidez e aviso de que agora conta
+      app.innerHTML = '<div class="screen"><div class="mid anim-rise"><p class="sub">Pergunta de teste</p>' +
+        (e.acertou && e.posicao ? '<div class="pos-num">' + e.posicao + '<sup>º</sup></div><p class="sub">em rapidez, entre quem acertou</p>' : '<h1 class="big">Era só para aquecer</h1>') +
+        '<p class="sub"><b style="color:var(--ink)">Agora é a sério.</b> A pontuação começa do zero.</p></div></div>';
+      return;
+    }
     app.innerHTML = '<div class="screen"><div class="mid anim-rise">' +
       '<p class="sub">Classificação</p>' +
       '<div class="pos-num">' + e.posicao + '<sup>º</sup></div>' +
